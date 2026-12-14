@@ -8,9 +8,12 @@
 
 from __future__ import annotations
 
+import importlib
 import re
 import shutil
+import sys
 import tempfile
+import traceback
 import uuid
 import zipfile
 from pathlib import Path
@@ -23,7 +26,6 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 import ai_engine
-import converters
 
 BASE = Path(__file__).resolve().parent
 STATIC = BASE / "static"
@@ -32,7 +34,10 @@ WORK_ROOT.mkdir(exist_ok=True)
 
 MAX_TOTAL_BYTES = 120 * 1024 * 1024  # 120 ميجابايت إجمالًا
 MAX_FILES = 30
-ALLOWED_EXTS = converters.PDF_EXTS | converters.IMAGE_EXTS
+ALLOWED_EXTS = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif"}
+TARGET_EXTS = {"docx", "xlsx", "pptx"}
+APP_VERSION = "1.0.3"
+APP_BUILD = "2026-12-14"
 
 app = FastAPI(title="محوّل — PDF & صور إلى Office", docs_url=None, redoc_url=None)
 
@@ -40,6 +45,44 @@ app = FastAPI(title="محوّل — PDF & صور إلى Office", docs_url=None, 
 @app.get("/api/health")
 async def health():
     return {"status": "ok"}
+
+
+@app.get("/api/version")
+async def version():
+    return {"version": APP_VERSION, "build": APP_BUILD}
+
+
+@app.get("/api/doctor")
+def doctor():
+    """فحص سريع للمكتبات داخل الحزمة — مفيد لتشخيص أخطاء ImportError."""
+    modules = [
+        "PIL",
+        "fastapi",
+        "uvicorn",
+        "docx",
+        "openpyxl",
+        "pptx",
+        "pdfplumber",
+        "pymupdf",
+        "pdf2docx",
+        "cv2",
+        "numpy",
+        "winrt.windows.media.ocr",
+        "winrt.windows.globalization",
+        "winrt.windows.graphics.imaging",
+        "winrt.windows.security.cryptography",
+    ]
+    missing = []
+    for name in modules:
+        try:
+            importlib.import_module(name)
+        except Exception as exc:  # noqa: BLE001
+            missing.append({"module": name, "error": f"{type(exc).__name__}: {exc}"})
+    return {
+        "status": "ok" if not missing else "missing",
+        "python": sys.version,
+        "missing": missing,
+    }
 
 
 def _safe_stem(name: str) -> str:
@@ -71,6 +114,7 @@ def _run(
     api_key: str | None = None,
 ):
     """ينفّذ التحويل داخل خيط منفصل (عمليات معالجة ثقيلة)."""
+    converters = importlib.import_module("converters")
     out_dir = job_dir / "out"
     out_dir.mkdir(exist_ok=True)
     work_dir = job_dir / "tmp"
@@ -122,7 +166,7 @@ async def convert(
     fidelity = str(fid).lower() not in {"0", "false", "off", "no"}
     engine_choice = str(engine).lower().strip()
     custom_key = str(apiKey).strip() or None
-    if target not in converters.TARGET_EXT:
+    if target not in TARGET_EXTS:
         raise HTTPException(400, "صيغة الهدف غير مدعومة.")
     if not files:
         raise HTTPException(400, "لم يتم اختيار أي ملف.")
@@ -161,7 +205,12 @@ async def convert(
             raise HTTPException(400, str(exc))
         except ai_engine.AiEngineError as exc:
             raise HTTPException(502, str(exc))
+        except ImportError as exc:
+            traceback.print_exc()
+            module = getattr(exc, "name", None) or str(exc)
+            raise HTTPException(500, f"مكتبة ناقصة داخل الحزمة: {module}")
         except Exception as exc:  # noqa: BLE001
+            traceback.print_exc()
             raise HTTPException(
                 500, f"تعذّر إكمال التحويل ({type(exc).__name__}). تأكد أن الملف سليم وغير محمي بكلمة مرور."
             )

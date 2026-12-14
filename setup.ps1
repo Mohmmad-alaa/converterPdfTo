@@ -38,9 +38,15 @@ if (-not $CheckOnly -and -not $isAdmin) {
 
 # --- Python ---------------------------------------------------------------
 Step "Checking Python"
+$runtimePython = Join-Path $root "runtime\python.exe"
+$hasRuntime = Test-Path $runtimePython
+
 $pythonExe = "python"
 $pythonArgs = @()
-if (Get-Command python -ErrorAction SilentlyContinue) {
+if ($hasRuntime) {
+    $pythonExe = $runtimePython
+    Write-Host "Portable Python runtime found in .\runtime" -ForegroundColor Green
+} elseif (Get-Command python -ErrorAction SilentlyContinue) {
     $pythonExe = "python"
     $pythonArgs = @()
 } elseif (Get-Command py -ErrorAction SilentlyContinue) {
@@ -58,12 +64,12 @@ try {
 if ([version]$version -lt [version]"3.10") {
     Fail "Python $version is too old. Install Python 3.10 or newer."
 }
-if ([version]$version -gt [version]"3.13") {
+if ([version]$version -gt [version]"3.15") {
     Write-Host "Warning: Python $version is newer than the tested versions. If package installation fails, install Python 3.12 or 3.13." -ForegroundColor Yellow
 }
 Write-Host "Python $version OK" -ForegroundColor Green
 
-$venvPython = Join-Path $root ".venv\Scripts\python.exe"
+$venvPython = if ($hasRuntime) { $runtimePython } else { Join-Path $root ".venv\Scripts\python.exe" }
 $venvReady = Test-Path $venvPython
 
 # --- Check-only mode ------------------------------------------------------
@@ -98,24 +104,28 @@ if ($CheckOnly) {
 
 # --- Virtual environment and packages ------------------------------------
 Step "Preparing Python environment"
-if (-not $venvReady) {
-    Write-Host "Creating .venv ..."
-    if ($pythonExe -eq "py") {
-        & py -3 -m venv .venv
-    } else {
-        & python -m venv .venv
+if ($hasRuntime) {
+    Write-Host "Portable environment detected. Packages are already included." -ForegroundColor Green
+} else {
+    if (-not $venvReady) {
+        Write-Host "Creating .venv ..."
+        if ($pythonExe -eq "py") {
+            & py -3 -m venv .venv
+        } else {
+            & python -m venv .venv
+        }
+        if ($LASTEXITCODE -ne 0) { Fail "Could not create the virtual environment." }
     }
-    if ($LASTEXITCODE -ne 0) { Fail "Could not create the virtual environment." }
-}
-if (-not (Test-Path $venvPython)) {
-    Fail "The virtual environment is incomplete. Delete the .venv folder and run setup again."
-}
+    if (-not (Test-Path $venvPython)) {
+        Fail "The virtual environment is incomplete. Delete the .venv folder and run setup again."
+    }
 
-Write-Host "Installing required packages (this may take a few minutes)..."
-& $venvPython -m pip install --upgrade pip
-if ($LASTEXITCODE -ne 0) { Fail "Could not update pip." }
-& $venvPython -m pip install -r requirements.txt
-if ($LASTEXITCODE -ne 0) { Fail "Could not install requirements.txt." }
+    Write-Host "Installing required packages (this may take a few minutes)..."
+    & $venvPython -m pip install --upgrade pip
+    if ($LASTEXITCODE -ne 0) { Fail "Could not update pip." }
+    & $venvPython -m pip install -r requirements.txt
+    if ($LASTEXITCODE -ne 0) { Fail "Could not install requirements.txt." }
+}
 
 # --- Arabic OCR capability ------------------------------------------------
 Step "Checking Arabic OCR"
@@ -143,16 +153,43 @@ try {
 
 # --- Start ---------------------------------------------------------------
 Step "Starting Muhawwil"
-$port = 8000
-$listening = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
-if ($listening) {
-    Write-Host "The application is already running on port $port." -ForegroundColor Green
-    Start-Process "http://127.0.0.1:$port"
+$existingPort = $null
+foreach ($p in 8000..8010) {
+    try {
+        $r = Invoke-RestMethod -Uri "http://127.0.0.1:$p/api/version" -TimeoutSec 1
+        if ($r.version -eq "1.0.3") {
+            $existingPort = $p
+            break
+        }
+    } catch {}
+}
+if ($existingPort) {
+    Write-Host "The application is already running on port $existingPort." -ForegroundColor Green
+    Start-Process "http://127.0.0.1:$existingPort"
     Read-Host "Press Enter to close"
     exit 0
 }
 
-Start-Process "http://127.0.0.1:$port"
+$port = $null
+foreach ($p in 8000..8100) {
+    $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $p)
+    try {
+        $listener.Start()
+        $listener.Stop()
+        $port = $p
+        break
+    } catch {}
+}
+if (-not $port) {
+    Fail "No free port was found between 8000 and 8100."
+}
+
+$url = "http://127.0.0.1:$port"
+$waiter = Join-Path $root "open_when_ready.ps1"
+Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @(
+    "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $waiter, "-Url", $url
+)
+
 & $venvPython -m uvicorn main:app --host 127.0.0.1 --port $port
 
 if ($LASTEXITCODE -ne 0) {

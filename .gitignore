@@ -4,12 +4,19 @@ __pycache__/
 *.egg-info/
 .venv/
 venv/
+runtime/
 
 # مخرجات مؤقتة وقت التشغيل
 work/
 out/
 .chrome/
 *.log
+.muhawwil_port
+diagnostic.txt
+
+# حزم التوزيع
+dist/
+*.zip
 
 # مفاتيح API — لا تُرفع أبدًا
 .env
