@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 DIST_ROOT = ROOT / "dist"
 APP_NAME = "Muhawwil"
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 BUILD_DATE = date.today().isoformat()
 BUILD_ID = datetime.now().strftime("%H%M")
 TARGET_NAME = f"{APP_NAME}-{BUILD_ID}"

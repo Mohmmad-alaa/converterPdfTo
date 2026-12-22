@@ -1294,14 +1294,13 @@ def convert(
                 return dst, pdf_to_pptx(src, dst, work_dir)
 
             if is_paddle:
-                scanned = use_ocr and needs_ocr(src)
                 if target == "docx":
-                    if scanned:
+                    if use_ocr:
                         return dst, ocr_pdf_to_docx(src, dst, fidelity=fidelity, engine="paddle")
                     pdf_to_docx(src, dst)
                     return dst, {"pages": None}
                 if target == "xlsx":
-                    if scanned:
+                    if use_ocr:
                         return dst, ocr_pdf_to_xlsx(src, dst, engine="paddle")
                     return dst, pdf_to_xlsx(src, dst)
                 return dst, pdf_to_pptx(src, dst, work_dir)
