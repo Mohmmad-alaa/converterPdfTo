@@ -23,6 +23,7 @@
   const fidelityToggle = $("fidelityToggle");
   const engineLocal = $("engineLocal");
   const engineAi = $("engineAi");
+  const enginePaddle = $("enginePaddle");
   const aiKeyBox = $("aiKeyBox");
   const geminiApiKey = $("geminiApiKey");
   const toggleKeyVisibility = $("toggleKeyVisibility");
@@ -32,7 +33,11 @@
   const savedApiKey = localStorage.getItem("muhawwil-gemini-key") || "";
   if (geminiApiKey) geminiApiKey.value = savedApiKey;
 
-  const getSelectedEngine = () => (engineAi && engineAi.checked ? "ai" : "local");
+  const getSelectedEngine = () => {
+    if (engineAi && engineAi.checked) return "ai";
+    if (enginePaddle && enginePaddle.checked) return "paddle";
+    return "local";
+  };
 
   function updateEngineUI() {
     const isAi = getSelectedEngine() === "ai";
@@ -42,6 +47,7 @@
   if (engineLocal && engineAi) {
     engineLocal.addEventListener("change", updateEngineUI);
     engineAi.addEventListener("change", updateEngineUI);
+    if (enginePaddle) enginePaddle.addEventListener("change", updateEngineUI);
   }
 
   if (geminiApiKey) {
@@ -175,7 +181,11 @@
     form.append("apiKey", apiKeyVal);
     state.files.forEach((f) => form.append("files", f, f.name));
 
-    const slowHint = engineMode === "ai" ? " جاري المعالجة بالذكاء الاصطناعي..." : (useOcr ? " قد يستغرق الملف الممسوح دقيقة تقريبًا." : "");
+    const slowHint = engineMode === "ai"
+      ? " جاري المعالجة بالذكاء الاصطناعي..."
+      : engineMode === "paddle"
+        ? " جاري المعالجة بدقة PaddleOCR، قد يستغرق وقتًا أطول..."
+        : (useOcr ? " قد يستغرق الملف الممسوح دقيقة تقريبًا." : "");
     setBusy(true, "جارٍ رفع الملفات…");
 
     const xhr = new XMLHttpRequest();

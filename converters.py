@@ -891,12 +891,16 @@ def _page_size_pt(src: Path) -> tuple[float, float]:
         doc.close()
 
 
-def ocr_pdf_to_docx(src: Path, dst: Path, dpi: int = 250, fidelity: bool = True) -> dict:
+def ocr_pdf_to_docx(src: Path, dst: Path, dpi: int = 250, fidelity: bool = True, engine: str = "local") -> dict:
     if fidelity:
         width_pt, height_pt = _page_size_pt(src)
     else:
         width_pt, height_pt = 595.0, 842.0  # A4 للتنسيق البسيط
-    pages = ocr_engine.ocr_pdf(src, dpi=dpi)
+    if engine == "paddle":
+        import paddle_engine
+        pages = paddle_engine.ocr_pdf(src, dpi=dpi)
+    else:
+        pages = ocr_engine.ocr_pdf(src, dpi=dpi)
     doc = _new_ocr_document(width_pt, height_pt)
     pt_per_px = 72.0 / dpi
     usable = width_pt - 2 * MARGIN_PT
@@ -910,8 +914,12 @@ def ocr_pdf_to_docx(src: Path, dst: Path, dpi: int = 250, fidelity: bool = True)
     return {"pages": len(pages), "ocr": True, "fidelity": fidelity}
 
 
-def ocr_pdf_to_xlsx(src: Path, dst: Path, dpi: int = 250) -> dict:
-    pages = ocr_engine.ocr_pdf(src, dpi=dpi)
+def ocr_pdf_to_xlsx(src: Path, dst: Path, dpi: int = 250, engine: str = "local") -> dict:
+    if engine == "paddle":
+        import paddle_engine
+        pages = paddle_engine.ocr_pdf(src, dpi=dpi)
+    else:
+        pages = ocr_engine.ocr_pdf(src, dpi=dpi)
     wb = Workbook()
     wb.remove(wb.active)
     used: set[str] = set()
@@ -952,7 +960,7 @@ def ocr_pdf_to_xlsx(src: Path, dst: Path, dpi: int = 250) -> dict:
     return {"pages": len(pages), "tables": tables, "ocr": True}
 
 
-def ocr_images_to_docx(images: Sequence[Path], dst: Path, fidelity: bool = True) -> dict:
+def ocr_images_to_docx(images: Sequence[Path], dst: Path, fidelity: bool = True, engine: str = "local") -> dict:
     first = PILImage.open(images[0])
     width_px, height_px = first.size
     # نطابق عرض الصورة مع عرض A4 ليبقى التنسيق بنفس نسب الأصل
@@ -964,8 +972,13 @@ def ocr_images_to_docx(images: Sequence[Path], dst: Path, fidelity: bool = True)
     pages = 0
     text_found = 0
     usable = a4_width_pt - 2 * MARGIN_PT
+    if engine == "paddle":
+        import paddle_engine
+        ocr_fn = paddle_engine.ocr_image
+    else:
+        ocr_fn = ocr_engine.ocr_image
     for index, img_path in enumerate(images):
-        page = ocr_engine.ocr_image(PILImage.open(img_path))
+        page = ocr_fn(PILImage.open(img_path))
         layout = ocr_engine.analyze_page(page)
         label = f"— صورة {index + 1} من {len(images)} —" if len(images) > 1 else None
         _emit_layout(
@@ -978,13 +991,18 @@ def ocr_images_to_docx(images: Sequence[Path], dst: Path, fidelity: bool = True)
     return {"pages": pages, "with_text": text_found, "ocr": True}
 
 
-def ocr_images_to_xlsx(images: Sequence[Path], dst: Path) -> dict:
+def ocr_images_to_xlsx(images: Sequence[Path], dst: Path, engine: str = "local") -> dict:
     wb = Workbook()
     wb.remove(wb.active)
     used: set[str] = set()
     tables = 0
+    if engine == "paddle":
+        import paddle_engine
+        ocr_fn = paddle_engine.ocr_image
+    else:
+        ocr_fn = ocr_engine.ocr_image
     for index, img_path in enumerate(images, start=1):
-        page = ocr_engine.ocr_image(PILImage.open(img_path))
+        page = ocr_fn(PILImage.open(img_path))
         layout = ocr_engine.analyze_page(page)
         ws = wb.create_sheet(_safe_sheet_name(f"صورة {index}", used))
         ws.sheet_view.rightToLeft = True
@@ -1230,8 +1248,10 @@ def convert(
         raise ValueError("نوع ملف غير مدعوم.")
 
     stem = re.sub(r'[\\/:*?"<>|]+', "_", srcs[0].stem)[:60] or "ملف"
-    is_ai = str(engine).lower().strip() == "ai"
-    use_ocr = bool(use_ocr) and (is_ai or ocr_engine.available())
+    engine = str(engine).lower().strip()
+    is_ai = engine == "ai"
+    is_paddle = engine == "paddle"
+    use_ocr = bool(use_ocr) and (is_ai or is_paddle or ocr_engine.available())
 
     # 1) صور متعددة + هدف يقبل الدمج  ->  ملف واحد
     if images and not pdfs and len(images) > 1:
@@ -1239,6 +1259,11 @@ def convert(
         if target == "docx":
             if is_ai:
                 return dst, ai_images_to_docx(images, dst, api_key=api_key, fidelity=fidelity)
+            if is_paddle:
+                meta = ocr_images_to_docx(images, dst, fidelity=fidelity, engine="paddle")
+                if meta.get("with_text"):
+                    return dst, meta
+                return dst, images_to_docx(images, dst)
             if use_ocr:
                 meta = ocr_images_to_docx(images, dst, fidelity=fidelity)
                 if meta.get("with_text"):
@@ -1247,6 +1272,8 @@ def convert(
         if target == "xlsx":
             if is_ai:
                 return dst, ai_images_to_xlsx(images, dst, api_key=api_key)
+            if is_paddle:
+                return dst, ocr_images_to_xlsx(images, dst, engine="paddle")
             if use_ocr:
                 meta = ocr_images_to_xlsx(images, dst)
                 if meta.get("tables") or meta.get("pages"):
@@ -1266,6 +1293,19 @@ def convert(
                     return dst, ai_pdf_to_xlsx(src, dst, api_key=api_key)
                 return dst, pdf_to_pptx(src, dst, work_dir)
 
+            if is_paddle:
+                scanned = use_ocr and needs_ocr(src)
+                if target == "docx":
+                    if scanned:
+                        return dst, ocr_pdf_to_docx(src, dst, fidelity=fidelity, engine="paddle")
+                    pdf_to_docx(src, dst)
+                    return dst, {"pages": None}
+                if target == "xlsx":
+                    if scanned:
+                        return dst, ocr_pdf_to_xlsx(src, dst, engine="paddle")
+                    return dst, pdf_to_xlsx(src, dst)
+                return dst, pdf_to_pptx(src, dst, work_dir)
+
             scanned = use_ocr and needs_ocr(src)
             if target == "docx":
                 if scanned:
@@ -1281,6 +1321,11 @@ def convert(
         if target == "docx":
             if is_ai:
                 return dst, ai_images_to_docx([src], dst, api_key=api_key, fidelity=fidelity)
+            if is_paddle:
+                meta = ocr_images_to_docx([src], dst, fidelity=fidelity, engine="paddle")
+                if meta.get("with_text"):
+                    return dst, meta
+                return dst, images_to_docx([src], dst)
             if use_ocr:
                 meta = ocr_images_to_docx([src], dst, fidelity=fidelity)
                 if meta.get("with_text"):
@@ -1289,6 +1334,8 @@ def convert(
         if target == "xlsx":
             if is_ai:
                 return dst, ai_images_to_xlsx([src], dst, api_key=api_key)
+            if is_paddle:
+                return dst, ocr_images_to_xlsx([src], dst, engine="paddle")
             if use_ocr:
                 meta = ocr_images_to_xlsx([src], dst)
                 if meta.get("tables") or meta.get("pages"):

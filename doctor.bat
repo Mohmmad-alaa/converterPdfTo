@@ -31,4 +31,11 @@ if errorlevel 1 (
 )
 
 echo.
+if exist "%~dp0paddle_runtime\python.exe" (
+  "%~dp0paddle_runtime\python.exe" -c "import paddle, paddleocr; print('PaddleOCR OK')" 2>nul
+) else (
+  echo PaddleOCR optional pack: not installed
+)
+
+echo.
 if /i not "%~1"=="--check" pause

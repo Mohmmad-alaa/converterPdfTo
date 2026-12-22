@@ -114,6 +114,17 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001
         add("load _extra.pyd", f"{type(exc).__name__}: {exc}")
 
+    section("PaddleOCR optional pack")
+    for rel in (
+        "paddle_runtime/python.exe",
+        "paddle_runtime/Lib/site-packages/paddleocr",
+        "paddle_runtime/paddlex_cache/official_models/PP-OCRv5_mobile_det",
+        "paddle_runtime/paddlex_cache/official_models/arabic_PP-OCRv5_mobile_rec",
+        "paddle_worker.py",
+        "paddle_engine.py",
+    ):
+        add(rel, (ROOT / rel).exists())
+
     section("Python path")
     for item in sys.path:
         LINES.append(f"  {item}")

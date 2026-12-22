@@ -36,7 +36,7 @@ MAX_TOTAL_BYTES = 120 * 1024 * 1024  # 120 ميجابايت إجمالًا
 MAX_FILES = 30
 ALLOWED_EXTS = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif"}
 TARGET_EXTS = {"docx", "xlsx", "pptx"}
-APP_VERSION = "1.0.3"
+APP_VERSION = "1.1.0"
 APP_BUILD = "2026-12-14"
 
 app = FastAPI(title="محوّل — PDF & صور إلى Office", docs_url=None, redoc_url=None)
@@ -78,10 +78,17 @@ def doctor():
             importlib.import_module(name)
         except Exception as exc:  # noqa: BLE001
             missing.append({"module": name, "error": f"{type(exc).__name__}: {exc}"})
+    try:
+        import paddle_engine
+
+        paddle_ok = paddle_engine.available()
+    except Exception:
+        paddle_ok = False
     return {
         "status": "ok" if not missing else "missing",
         "python": sys.version,
         "missing": missing,
+        "paddle_available": paddle_ok,
     }
 
 
@@ -168,6 +175,16 @@ async def convert(
     custom_key = str(apiKey).strip() or None
     if target not in TARGET_EXTS:
         raise HTTPException(400, "صيغة الهدف غير مدعومة.")
+    if engine_choice not in {"local", "ai", "paddle"}:
+        raise HTTPException(400, "محرك المعالجة غير مدعوم.")
+    if engine_choice == "paddle":
+        import paddle_engine
+
+        if not paddle_engine.available():
+            raise HTTPException(
+                400,
+                "PaddleOCR غير مثبت. فك ضغط حزمة PaddleOCR داخل مجلد التطبيق ثم أعد المحاولة.",
+            )
     if not files:
         raise HTTPException(400, "لم يتم اختيار أي ملف.")
     if len(files) > MAX_FILES:
