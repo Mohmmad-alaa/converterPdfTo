@@ -78,6 +78,24 @@ python -m uvicorn main:app --host 127.0.0.1 --port 8000
 
 إذا لم تكن الحزمة مثبتة، سيعمل المحرك المحلي وGemini بشكل طبيعي، وسيظهر تنبيه واضح عند اختيار PaddleOCR.
 
+## إضافة بحث لـ PDF بدون تغيير الشكل
+
+لجعل PDF ممسوح قابلًا للبحث (Ctrl+F) مع الحفاظ على الشكل الأصلي تمامًا:
+
+```bat
+make_searchable.bat "C:\path\file.pdf"
+```
+
+أو مباشرة:
+
+```bat
+runtime\python.exe make_searchable_pdf.py input.pdf output.pdf --engine paddle --dpi 150
+```
+
+- يضيف طبقة نص عربية **غير مرئية** فوق الصفحة الأصلية؛ الصورة الأصلية لا تتغير.
+- يستخدم PaddleOCR إن كانت الحزمة الإضافية مثبتة، وإلا يعود تلقائيًا إلى Windows OCR.
+- الناتج يكون بجانب الملف الأصلي باسم `file_searchable.pdf`.
+
 ## محرك الذكاء الاصطناعي (اختياري)
 
 لمعالجة النماذج الممسوحة المعقّدة أو الخطوط القديمة بدقة أعلى، اختر من الواجهة:
@@ -111,6 +129,8 @@ muhawwil/
 ├── paddle_engine.py   جسر تشغيل PaddleOCR في بيئة منفصلة
 ├── paddle_worker.py   عامل PaddleOCR (Python 3.13)
 ├── install_paddle.bat تثبيت حزمة PaddleOCR الاختيارية
+├── make_searchable.bat إضافة طبقة بحث لـ PDF دون تغيير شكله
+├── make_searchable_pdf.py أداة إنشاء PDF قابل للبحث
 ├── samples/           ملفات تجريبية للاختبار
 └── run.bat            تشغيل سريع في ويندوز
 ```
