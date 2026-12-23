@@ -157,7 +157,7 @@ $existingPort = $null
 foreach ($p in 8000..8010) {
     try {
         $r = Invoke-RestMethod -Uri "http://127.0.0.1:$p/api/version" -TimeoutSec 1
-        if ($r.version -eq "1.2.1") {
+        if ($r.version -eq "1.3.0") {
             $existingPort = $p
             break
         }

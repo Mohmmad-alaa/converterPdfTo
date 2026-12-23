@@ -132,7 +132,7 @@ html[data-theme="dark"] .ico-moon { display: block; }
 
 /* تبويبات الصيغة */
 .targets {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
   background: var(--bg-soft); border: 1px solid var(--line);
   border-radius: 16px; padding: 7px; margin-bottom: 18px;
 }
@@ -155,6 +155,7 @@ html[data-theme="dark"] .ico-moon { display: block; }
 .t-word { background: linear-gradient(145deg, #3b6fc4, var(--word)); }
 .t-excel { background: linear-gradient(145deg, #28a15f, var(--excel)); }
 .t-ppt { background: linear-gradient(145deg, #e06a35, var(--ppt)); }
+.t-search { background: linear-gradient(145deg, #0ea5a4, #0f766e); }
 .target.active .t-ico { transform: scale(1.06); }
 .t-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
 .t-txt b { font-size: 14.5px; font-weight: 700; }
@@ -317,7 +318,7 @@ html[data-theme="dark"] .ico-moon { display: block; }
 @media (max-width: 720px) {
   .shell { padding: 24px 14px 48px; }
   .card { padding: 16px; border-radius: 18px; }
-  .targets { grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px; }
+  .targets { grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 6px; }
   .target { flex-direction: column; gap: 5px; padding: 10px 4px; text-align: center; }
   .t-txt { align-items: center; }
   .t-txt b { font-size: 13px; }
@@ -379,3 +380,9 @@ html[data-theme="dark"] .ico-moon { display: block; }
 }
 .ghost-btn-sm:hover { background: var(--bg-hover); }
 .ai-key-hint { margin: 6px 0 0; font-size: 11px; color: var(--text-3); }
+
+.search-info {
+  margin: -8px 0 14px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid rgba(14, 165, 164, 0.35); background: rgba(14, 165, 164, 0.08);
+  color: var(--text-2); font-size: 12.5px; line-height: 1.6;
+}

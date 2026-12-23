@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
 PORT_FILE = ROOT / ".muhawwil_port"
-EXPECTED_VERSION = "1.2.1"
+EXPECTED_VERSION = "1.3.0"
 
 
 def port_open(port: int) -> bool:

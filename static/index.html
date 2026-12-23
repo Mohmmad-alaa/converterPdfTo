@@ -39,7 +39,7 @@
 <main class="shell">
   <section class="hero">
     <h1>حوّل <span class="grad">PDF والصور</span> إلى ملفات قابلة للتعديل</h1>
-    <p>إلى Word أو Excel أو PowerPoint — تحويل حقيقي على جهازك، بلا رفع لأي خدمة خارجية.</p>
+    <p>إلى Word أو Excel أو PowerPoint، أو أضف بحثًا عربيًا لملف PDF — كل شيء على جهازك، بلا رفع لأي خدمة خارجية.</p>
   </section>
 
   <section class="card">
@@ -56,7 +56,15 @@
         <span class="t-ico t-ppt">P</span>
         <span class="t-txt"><b>PowerPoint</b><small>.pptx</small></span>
       </button>
+      <button class="target" data-target="searchable" role="tab" aria-selected="false">
+        <span class="t-ico t-search">⌕</span>
+        <span class="t-txt"><b>PDF للبحث</b><small>Ctrl+F</small></span>
+      </button>
     </div>
+
+    <p id="searchInfo" class="search-info" hidden>
+      🔎 يضيف طبقة نص عربية غير مرئية فوق ملف PDF الأصلي — الشكل لا يتغير، والبحث Ctrl+F يعمل.
+    </p>
 
     <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="اختيار الملفات">
       <input id="fileInput" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.gif" hidden />
@@ -66,7 +74,7 @@
         </svg>
       </div>
       <p class="dz-title">اسحب الملفات هنا أو <span>اختر من الجهاز</span></p>
-      <p class="dz-hint">PDF · PNG · JPG · WEBP · BMP · TIFF — حتى 30 ملفًا و120 ميجابايت</p>
+      <p id="dropHint" class="dz-hint">PDF · PNG · JPG · WEBP · BMP · TIFF — حتى 30 ملفًا و120 ميجابايت</p>
     </div>
 
     <ul id="fileList" class="file-list" hidden></ul>

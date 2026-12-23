@@ -1220,7 +1220,7 @@ def ai_images_to_xlsx(images: Sequence[Path], dst: Path, api_key: str | None = N
 # --------------------------------------------------------------------------
 # الموزّع الرئيسي
 # --------------------------------------------------------------------------
-TARGET_EXT = {"docx": ".docx", "xlsx": ".xlsx", "pptx": ".pptx"}
+TARGET_EXT = {"docx": ".docx", "xlsx": ".xlsx", "pptx": ".pptx", "searchable": ".pdf"}
 MERGED_TARGETS = {"docx", "xlsx", "pptx"}
 
 
@@ -1252,6 +1252,17 @@ def convert(
     is_ai = engine == "ai"
     is_paddle = engine == "paddle"
     use_ocr = bool(use_ocr) and (is_ai or is_paddle or ocr_engine.available())
+
+    if target == "searchable":
+        if len(srcs) != 1 or not is_pdf(srcs[0]):
+            raise ValueError("خيار PDF للبحث يدعم ملف PDF واحدًا فقط.")
+        if is_ai:
+            raise ValueError("خيار PDF للبحث يدعم المحرك المحلي وPaddleOCR فقط.")
+        dst = out_dir / f"{stem}_searchable.pdf"
+        from make_searchable_pdf import make_searchable
+
+        make_searchable(srcs[0], dst, engine="paddle" if is_paddle else "local", dpi=150)
+        return dst, {"pages": None, "searchable": True, "engine": engine}
 
     # 1) صور متعددة + هدف يقبل الدمج  ->  ملف واحد
     if images and not pdfs and len(images) > 1:

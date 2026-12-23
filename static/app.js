@@ -7,7 +7,7 @@
   const ALLOWED = ["pdf", "png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff", "gif"];
   const MAX_FILES = 30;
   const MAX_TOTAL = 120 * 1024 * 1024;
-  const LABEL = { docx: "Word", xlsx: "Excel", pptx: "PowerPoint" };
+  const LABEL = { docx: "Word", xlsx: "Excel", pptx: "PowerPoint", searchable: "PDF قابل للبحث" };
 
   const $ = (id) => document.getElementById(id);
   const dz = $("dropzone");
@@ -24,6 +24,8 @@
   const engineLocal = $("engineLocal");
   const engineAi = $("engineAi");
   const enginePaddle = $("enginePaddle");
+  const searchInfo = $("searchInfo");
+  const dropHint = $("dropHint");
   const aiKeyBox = $("aiKeyBox");
   const geminiApiKey = $("geminiApiKey");
   const toggleKeyVisibility = $("toggleKeyVisibility");
@@ -34,6 +36,7 @@
   if (geminiApiKey) geminiApiKey.value = savedApiKey;
 
   const getSelectedEngine = () => {
+    if (state.target === "searchable" && engineAi && engineAi.checked) return "local";
     if (engineAi && engineAi.checked) return "ai";
     if (enginePaddle && enginePaddle.checked) return "paddle";
     return "local";
@@ -42,6 +45,22 @@
   function updateEngineUI() {
     const isAi = getSelectedEngine() === "ai";
     if (aiKeyBox) aiKeyBox.hidden = !isAi;
+  }
+
+  function updateTargetUI() {
+    const searchable = state.target === "searchable";
+    if (searchInfo) searchInfo.hidden = !searchable;
+    if (dropHint) {
+      dropHint.textContent = searchable
+        ? "PDF فقط — يضيف طبقة بحث عربية دون تغيير الشكل"
+        : "PDF · PNG · JPG · WEBP · BMP · TIFF — حتى 30 ملفًا و120 ميجابايت";
+    }
+    if (input) input.accept = searchable ? ".pdf" : ".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.gif";
+    if (engineAi) engineAi.disabled = searchable;
+    if (searchable && engineAi && engineAi.checked && engineLocal) {
+      engineLocal.checked = true;
+    }
+    updateEngineUI();
   }
 
   if (engineLocal && engineAi) {
@@ -92,7 +111,8 @@
     let duplicates = 0;
 
     for (const file of incoming) {
-      if (!ALLOWED.includes(extOf(file.name))) {
+      const ext = extOf(file.name);
+      if (!ALLOWED.includes(ext) || (state.target === "searchable" && ext !== "pdf")) {
         rejected++;
         continue;
       }
@@ -148,9 +168,11 @@
     convertBtn.disabled = !ready;
     clearBtn.disabled = state.files.length === 0 || state.busy;
     convertBtn.querySelector(".btn-label").textContent =
-      state.files.length > 1
-        ? `تحويل الملفات (${state.files.length}) إلى ${LABEL[state.target]}`
-        : `تحويل إلى ${LABEL[state.target]}`;
+      state.target === "searchable"
+        ? (state.files.length > 1 ? `إضافة البحث (${state.files.length} ملفات PDF)` : "إضافة البحث إلى PDF")
+        : state.files.length > 1
+          ? `تحويل الملفات (${state.files.length}) إلى ${LABEL[state.target]}`
+          : `تحويل إلى ${LABEL[state.target]}`;
   }
 
   /* ---------------- التحويل ---------------- */
@@ -181,11 +203,15 @@
     form.append("apiKey", apiKeyVal);
     state.files.forEach((f) => form.append("files", f, f.name));
 
-    const slowHint = engineMode === "ai"
-      ? " جاري المعالجة بالذكاء الاصطناعي..."
-      : engineMode === "paddle"
-        ? " جاري المعالجة بدقة PaddleOCR، قد يستغرق وقتًا أطول..."
-        : (useOcr ? " قد يستغرق الملف الممسوح دقيقة تقريبًا." : "");
+    const slowHint = state.target === "searchable"
+      ? (engineMode === "paddle"
+          ? " جاري إضافة طبقة البحث بدقة PaddleOCR، قد يستغرق وقتًا أطول..."
+          : " جاري إضافة طبقة البحث إلى PDF...")
+      : engineMode === "ai"
+        ? " جاري المعالجة بالذكاء الاصطناعي..."
+        : engineMode === "paddle"
+          ? " جاري المعالجة بدقة PaddleOCR، قد يستغرق وقتًا أطول..."
+          : (useOcr ? " قد يستغرق الملف الممسوح دقيقة تقريبًا." : "");
     setBusy(true, "جارٍ رفع الملفات…");
 
     const xhr = new XMLHttpRequest();
@@ -207,7 +233,11 @@
         const encoded = xhr.getResponseHeader("X-Output-Name") || "";
         let name = "";
         try { name = decodeURIComponent(encoded); } catch { name = ""; }
-        if (!name) name = `محوّل_${state.target}.${state.target}`;
+        if (!name) {
+          name = state.target === "searchable"
+            ? "ملف_قابل_للبحث.pdf"
+            : `محوّل_${state.target}.${state.target}`;
+        }
         showResult(xhr.response, name);
         toast("تم التحويل بنجاح ✓");
         return;
@@ -317,6 +347,12 @@
       btn.classList.add("active");
       btn.setAttribute("aria-selected", "true");
       state.target = btn.dataset.target;
+      if (state.target === "searchable") {
+        const before = state.files.length;
+        state.files = state.files.filter((f) => isPdf(f.name));
+        if (state.files.length !== before) toast("خيار PDF للبحث يدعم ملفات PDF فقط.", true);
+      }
+      updateTargetUI();
       render();
     });
   });
