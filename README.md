@@ -86,6 +86,8 @@ python -m uvicorn main:app --host 127.0.0.1 --port 8000
 make_searchable.bat "C:\path\file.pdf"
 ```
 
+أو انقر نقرًا مزدوجًا على `make_searchable.bat` ثم اسحب ملف PDF داخل النافذة السوداء واضغط Enter.
+
 أو مباشرة:
 
 ```bat

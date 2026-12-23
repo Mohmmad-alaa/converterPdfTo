@@ -36,7 +36,7 @@ MAX_TOTAL_BYTES = 120 * 1024 * 1024  # 120 ميجابايت إجمالًا
 MAX_FILES = 30
 ALLOWED_EXTS = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif"}
 TARGET_EXTS = {"docx", "xlsx", "pptx"}
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.2.1"
 APP_BUILD = "2026-12-14"
 
 app = FastAPI(title="محوّل — PDF & صور إلى Office", docs_url=None, redoc_url=None)
