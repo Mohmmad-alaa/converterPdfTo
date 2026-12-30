@@ -1235,8 +1235,16 @@ def convert(
     fidelity: bool = True,
     engine: str = "local",
     api_key: str | None = None,
+    progress=None,
 ) -> tuple[Path, dict]:
     """يحوّل ملفًا واحدًا أو مجموعة ملفات متجانسة، ويرجّع (مسار الناتج، تفاصيل)."""
+    def _notify(percent: int, message: str = "") -> None:
+        if progress:
+            try:
+                progress(max(0, min(99, int(percent))), message)
+            except Exception:
+                pass
+
     if not srcs:
         raise ValueError("لم يتم إرسال أي ملف.")
     target = target.lower()
@@ -1263,7 +1271,7 @@ def convert(
         dst = out_dir / f"{stem}_searchable.pdf"
         from make_searchable_pdf import make_searchable
 
-        make_searchable(srcs[0], dst, engine="paddle" if is_paddle else "local", dpi=150)
+        make_searchable(srcs[0], dst, engine="paddle" if is_paddle else "local", dpi=150, progress=lambda p: _notify(5 + int(p * 0.9), "إضافة طبقة البحث..."))
         return dst, {"pages": None, "searchable": True, "engine": engine}
 
     # 1) صور متعددة + هدف يقبل الدمج  ->  ملف واحد

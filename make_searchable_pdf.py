@@ -78,18 +78,27 @@ def _draw_line(c, text: str, x: float, baseline: float, font_size: float, font_n
             cursor += font_size * len(draw_token) * 0.5
 
 
-def make_searchable(input_pdf: Path, output_pdf: Path, engine: str = "paddle", dpi: int = 150) -> None:
+def make_searchable(input_pdf: Path, output_pdf: Path, engine: str = "paddle", dpi: int = 150, progress=None) -> None:
     import tempfile
 
+    def _notify(percent: int, message: str = "") -> None:
+        if progress:
+            try:
+                progress(max(0, min(99, int(percent))), message)
+            except Exception:
+                pass
+
     source = pymupdf.open(str(input_pdf))
+    _notify(5, "جارٍ قراءة صفحات PDF...")
     pages = _ocr_pages(input_pdf, engine, dpi)
+    _notify(60, "جارٍ إضافة طبقة النص غير المرئية...")
     font_name = "MuhawwilArabic"
     pdfmetrics.registerFont(TTFont(font_name, _font_path()))
 
     with tempfile.TemporaryDirectory(prefix="muhawwil_searchable_") as temp_dir:
         overlay_path = Path(temp_dir) / "overlay.pdf"
         overlay_canvas = canvas.Canvas(str(overlay_path))
-        for page, ocr_page in zip(source, pages):
+        for page_index, (page, ocr_page) in enumerate(zip(source, pages), start=1):
             width = page.rect.width
             height = page.rect.height
             overlay_canvas.setPageSize((width, height))
@@ -113,6 +122,7 @@ def make_searchable(input_pdf: Path, output_pdf: Path, engine: str = "paddle", d
                     font_name,
                 )
             overlay_canvas.showPage()
+            _notify(60 + int(35 * page_index / max(1, len(pages))), "جارٍ إضافة طبقة النص غير المرئية...")
         overlay_canvas.save()
 
         overlay = pymupdf.open(str(overlay_path))

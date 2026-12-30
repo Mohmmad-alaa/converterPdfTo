@@ -17,6 +17,7 @@
   const clearBtn = $("clearBtn");
   const progress = $("progress");
   const progressText = $("progressText");
+  const progressBar = progress ? progress.querySelector(".bar i") : null;
   const results = $("results");
   const resultList = $("resultList");
   const ocrToggle = $("ocrToggle");
@@ -176,11 +177,19 @@
   }
 
   /* ---------------- التحويل ---------------- */
+  function setProgress(percent, message = "") {
+    const value = Math.max(0, Math.min(100, Number(percent) || 0));
+    if (progressBar) progressBar.style.width = `${value}%`;
+    if (message) progressText.textContent = message;
+  }
+
   function setBusy(on, message = "") {
     state.busy = on;
     convertBtn.classList.toggle("busy", on);
     progress.hidden = !on;
-    if (on) progressText.textContent = message;
+    if (on) {
+      setProgress(0, message);
+    }
     render();
   }
 
@@ -215,41 +224,43 @@
     setBusy(true, "جارٍ رفع الملفات…");
 
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/convert");
-    xhr.responseType = "blob";
+    xhr.open("POST", "/api/jobs");
+    xhr.responseType = "text";
 
     xhr.upload.onprogress = (e) => {
       if (!e.lengthComputable) return;
       const pct = Math.round((e.loaded / e.total) * 100);
-      progressText.textContent = pct >= 100 ? "جارٍ التحويل…" : `جارٍ الرفع ${pct}%`;
+      setProgress(pct, pct >= 100 ? "اكتمل الرفع — جارٍ بدء التحويل..." : `جارٍ الرفع ${pct}%`);
     };
     xhr.upload.onload = () => {
-      progressText.textContent = "جارٍ التحويل…" + slowHint;
+      setProgress(2, "جارٍ بدء التحويل..." + slowHint);
     };
 
-    xhr.onload = async () => {
-      setBusy(false);
-      if (xhr.status === 200) {
-        const encoded = xhr.getResponseHeader("X-Output-Name") || "";
-        let name = "";
-        try { name = decodeURIComponent(encoded); } catch { name = ""; }
-        if (!name) {
-          name = state.target === "searchable"
-            ? "ملف_قابل_للبحث.pdf"
-            : `محوّل_${state.target}.${state.target}`;
-        }
-        showResult(xhr.response, name);
-        toast("تم التحويل بنجاح ✓");
+    xhr.onload = () => {
+      if (xhr.status !== 200) {
+        setBusy(false);
+        let message = "تعذّر بدء التحويل.";
+        try {
+          const data = JSON.parse(xhr.responseText || "{}");
+          if (data && data.detail) message = data.detail;
+        } catch { /* تجاهل */ }
+        showError(message);
+        toast(message, true);
         return;
       }
-      let message = "تعذّر إكمال التحويل.";
+      let jobId = "";
       try {
-        const text = await xhr.response.text();
-        const data = JSON.parse(text);
-        if (data && data.detail) message = data.detail;
+        const data = JSON.parse(xhr.responseText || "{}");
+        jobId = data.job_id || "";
       } catch { /* تجاهل */ }
-      showError(message);
-      toast(message, true);
+      if (!jobId) {
+        setBusy(false);
+        const message = "تعذّر بدء مهمة التحويل.";
+        showError(message);
+        toast(message, true);
+        return;
+      }
+      pollJob(jobId, slowHint);
     };
 
     xhr.onerror = () => {
@@ -260,6 +271,50 @@
     };
 
     xhr.send(form);
+  }
+
+  function pollJob(jobId, slowHint = "") {
+    const tick = async () => {
+      try {
+        const response = await fetch(`/api/jobs/${jobId}`, { cache: "no-store" });
+        const job = await response.json();
+        if (!response.ok) throw new Error(job.detail || "تعذّر متابعة التحويل.");
+        const percent = Number(job.percent) || 0;
+        const message = job.message || "جارٍ التحويل...";
+        setProgress(percent, `${percent}% — ${message}${percent < 100 ? slowHint : ""}`);
+        if (job.status === "done") {
+          setProgress(100, "100% — تم التحويل بنجاح");
+          const result = await fetch(`/api/jobs/${jobId}/result`);
+          if (!result.ok) {
+            let detail = "تعذّر تنزيل الناتج.";
+            try { detail = (await result.json()).detail || detail; } catch { /* تجاهل */ }
+            throw new Error(detail);
+          }
+          const blob = await result.blob();
+          const name = job.name || (state.target === "searchable"
+            ? "ملف_قابل_للبحث.pdf"
+            : `محوّل_${state.target}.${state.target}`);
+          setBusy(false);
+          showResult(blob, name);
+          toast("تم التحويل بنجاح ✓");
+          return;
+        }
+        if (job.status === "error") {
+          setBusy(false);
+          const message = job.message || "تعذّر إكمال التحويل.";
+          showError(message);
+          toast(message, true);
+          return;
+        }
+        setTimeout(tick, 450);
+      } catch (error) {
+        setBusy(false);
+        const message = error?.message || "انقطع الاتصال بالخدمة — تأكد أن التطبيق يعمل.";
+        showError(message);
+        toast(message, true);
+      }
+    };
+    tick();
   }
 
   function showError(message) {

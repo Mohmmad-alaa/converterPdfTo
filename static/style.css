@@ -258,11 +258,10 @@ html[data-theme="dark"] .ico-moon { display: block; }
 .progress { margin-top: 16px; }
 .bar { height: 7px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .bar i {
-  display: block; height: 100%; width: 38%; border-radius: 99px;
+  display: block; height: 100%; width: 0%; border-radius: 99px;
   background: linear-gradient(90deg, var(--brand), var(--brand-2), #ec4899);
-  animation: slide 1.25s ease-in-out infinite;
+  transition: width 0.25s ease;
 }
-@keyframes slide { 0% { transform: translateX(120%); } 100% { transform: translateX(-320%); } }
 .progress p { margin: 9px 0 0; font-size: 13px; color: var(--text-2); text-align: center; }
 
 /* النتائج */
