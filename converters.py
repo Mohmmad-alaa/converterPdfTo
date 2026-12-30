@@ -961,8 +961,8 @@ def ocr_pdf_to_xlsx(src: Path, dst: Path, dpi: int = 250, engine: str = "local")
 
 
 def ocr_images_to_docx(images: Sequence[Path], dst: Path, fidelity: bool = True, engine: str = "local") -> dict:
-    first = PILImage.open(images[0])
-    width_px, height_px = first.size
+    with PILImage.open(images[0]) as first:
+        width_px, height_px = first.size
     # نطابق عرض الصورة مع عرض A4 ليبقى التنسيق بنفس نسب الأصل
     a4_width_pt = 595.0
     pt_per_px = a4_width_pt / max(1, width_px)
@@ -978,7 +978,8 @@ def ocr_images_to_docx(images: Sequence[Path], dst: Path, fidelity: bool = True,
     else:
         ocr_fn = ocr_engine.ocr_image
     for index, img_path in enumerate(images):
-        page = ocr_fn(PILImage.open(img_path))
+        with PILImage.open(img_path) as img:
+            page = ocr_fn(img)
         layout = ocr_engine.analyze_page(page)
         label = f"— صورة {index + 1} من {len(images)} —" if len(images) > 1 else None
         _emit_layout(
@@ -1002,7 +1003,8 @@ def ocr_images_to_xlsx(images: Sequence[Path], dst: Path, engine: str = "local")
     else:
         ocr_fn = ocr_engine.ocr_image
     for index, img_path in enumerate(images, start=1):
-        page = ocr_fn(PILImage.open(img_path))
+        with PILImage.open(img_path) as img:
+            page = ocr_fn(img)
         layout = ocr_engine.analyze_page(page)
         ws = wb.create_sheet(_safe_sheet_name(f"صورة {index}", used))
         ws.sheet_view.rightToLeft = True

@@ -157,7 +157,7 @@ $existingPort = $null
 foreach ($p in 8000..8010) {
     try {
         $r = Invoke-RestMethod -Uri "http://127.0.0.1:$p/api/version" -TimeoutSec 1
-        if ($r.version -eq "1.3.0") {
+        if ($r.version -eq "1.3.1") {
             $existingPort = $p
             break
         }
@@ -190,7 +190,7 @@ Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @(
     "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $waiter, "-Url", $url
 )
 
-& $venvPython -m uvicorn main:app --host 127.0.0.1 --port $port
+& $venvPython -m uvicorn main:app --host 127.0.0.1 --port $port --no-access-log --log-level warning --lifespan off
 
 if ($LASTEXITCODE -ne 0) {
     Fail "The application stopped with an error."
